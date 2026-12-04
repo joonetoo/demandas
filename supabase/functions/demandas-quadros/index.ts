@@ -64,7 +64,11 @@ async function wide(): Promise<Coluna> {
   const token = Deno.env.get("CLICKUP_TOKEN");
   if (!token) { col.erro = "Falta a chave do ClickUp."; return col; }
   const h = { headers: { Authorization: token } };
-  const lista = await getJson(`https://api.clickup.com/api/v2/list/${CLICKUP_LISTA}`, h);
+  const [lista, eu] = await Promise.all([
+    getJson(`https://api.clickup.com/api/v2/list/${CLICKUP_LISTA}`, h),
+    getJson(`https://api.clickup.com/api/v2/user`, h),
+  ]);
+  const meuId = eu?.user?.id;
   const nomes: string[] = (lista.statuses ?? []).map((s: { status: string }) => s.status);
   const fazer = nomes.filter((s) => /fazer/i.test(s));
   const andamento = nomes.filter((s) => /andamento/i.test(s));
@@ -99,7 +103,11 @@ async function wide(): Promise<Coluna> {
   const ordenar = (a: Card, b: Card) => (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999") || a.cli.localeCompare(b.cli);
   const videos = tarefas.filter((t) => !temFilho.has(t.id));
   const de = (st: string[]) => videos.filter((t) => st.includes(t.status?.status)).map(card).sort(ordenar);
-  col.secoes = [{ nome: "A fazer", cards: de(fazer) }, { nome: "Alteração", cards: de(altera) }];
+  // "A fazer" = só o que está atribuído ao Joel, igual ao que ele vê no ClickUp (pedido de 04/12/2026)
+  const meus = (st: string[]) => videos
+    .filter((t) => st.includes(t.status?.status) && (t.assignees ?? []).some((a: { id: number }) => a.id === meuId))
+    .map(card).sort(ordenar);
+  col.secoes = [{ nome: "A fazer", cards: meus(fazer) }, { nome: "Alteração", cards: de(altera) }];
   col.recolhidas = [{ nome: "Em andamento", cards: de(andamento) }];
   return col;
 }
