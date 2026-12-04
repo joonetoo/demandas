@@ -102,15 +102,20 @@ export default function App() {
 
   const ditado = useDitado(setFala);
 
-  const atualizarQuadros = useCallback(async () => {
-    setLendo(true); setErroQuadros("");
+  const lendoAgora = useRef(false);
+  // auto = a leitura de fundo a cada 30 s: não gira o botão nem troca a tela se der erro uma vez
+  const atualizarQuadros = useCallback(async (auto = false) => {
+    if (lendoAgora.current) return;
+    lendoAgora.current = true;
+    if (!auto) { setLendo(true); setErroQuadros(""); }
     try {
       const q = await lerQuadros();
-      setQuadros(q); guardar(LOCAL.quadros, q);
+      setQuadros(q); guardar(LOCAL.quadros, q); setErroQuadros("");
       ultimaLeitura.current = Date.now();
     } catch (e) {
+      if (auto) return;
       setErroQuadros(navigator.onLine ? "Não consegui ler os quadros agora. Mostrando a última leitura." : "Sem internet. Mostrando a última leitura.");
-    } finally { setLendo(false); }
+    } finally { lendoAgora.current = false; setLendo(false); }
   }, []);
 
   const atualizarFila = useCallback(async () => {
@@ -124,13 +129,15 @@ export default function App() {
     const vis = () => {
       if (document.visibilityState !== "visible") return;
       atualizarFila();
-      if (Date.now() - ultimaLeitura.current > 60000) atualizarQuadros();
+      if (Date.now() - ultimaLeitura.current > 25000) atualizarQuadros(true);
     };
     let passo = 0;
     const t = setInterval(() => {
       passo++;
       if (document.visibilityState !== "visible") return;
       if (Date.now() < rapidoAte.current || passo % 6 === 0) atualizarFila();
+      // quadros quase em tempo real: relê a cada 30 s enquanto a tela está na frente (pedido de 04/12/2026)
+      if (passo % 6 === 0 && Date.now() - ultimaLeitura.current > 25000) atualizarQuadros(true);
     }, 5000);
     document.addEventListener("visibilitychange", vis);
     window.addEventListener("focus", vis);
@@ -319,7 +326,7 @@ export default function App() {
         <span className="sutil">{new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
           {quadros?.atualizado ? ` · atualizado às ${horaCurta(quadros.atualizado)}` : ""}</span>
       </div>
-      <button className="botao leve" onClick={atualizarQuadros} disabled={lendo} aria-label="Atualizar os quadros">
+      <button className="botao leve" onClick={() => atualizarQuadros()} disabled={lendo} aria-label="Atualizar os quadros">
         <span className={lendo ? "girando" : ""}>{Icone.atualizar}</span>{celular ? "" : lendo ? "Lendo…" : "Atualizar"}</button>
     </header>
   );
@@ -328,7 +335,7 @@ export default function App() {
   if (!quadros) return (
     <div className="app">{cabeca}
       <div className="carregando"><p className="aviso-erro">{erroQuadros || "Não consegui ler os quadros."}</p>
-        <button className="botao principal" onClick={atualizarQuadros}>Tentar de novo</button></div>
+        <button className="botao principal" onClick={() => atualizarQuadros()}>Tentar de novo</button></div>
     </div>
   );
 
