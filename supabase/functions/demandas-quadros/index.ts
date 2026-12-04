@@ -83,8 +83,8 @@ async function wide(): Promise<Coluna> {
     if (r.last_page !== false || !(r.tasks ?? []).length) break;
   }
   const porId = new Map<string, any>(tarefas.map((t) => [t.id, t]));
-  // pais que não vieram (estão em aprovação, por exemplo): busca um a um, no máximo 20
-  const faltam = [...new Set(tarefas.map((t) => t.parent).filter((p) => p && !porId.has(p)))].slice(0, 20);
+  // pais que não vieram (estão em aprovação, por exemplo): busca um a um, no máximo 60
+  const faltam = [...new Set(tarefas.map((t) => t.parent).filter((p) => p && !porId.has(p)))].slice(0, 60);
   await Promise.all(faltam.map(async (id) => {
     try { porId.set(id, await getJson(`https://api.clickup.com/api/v2/task/${id}`, h)); } catch { /* fica sem o nome do pai */ }
   }));
@@ -101,7 +101,12 @@ async function wide(): Promise<Coluna> {
     };
   };
   const ordenar = (a: Card, b: Card) => (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999") || a.cli.localeCompare(b.cli);
-  const videos = tarefas.filter((t) => !temFilho.has(t.id));
+  // vídeo cujo card da semana já foi concluído some, como no ClickUp (sobras antigas em "a fazer")
+  const paiFechado = (t: any) => {
+    const pai = t.parent ? porId.get(t.parent) : null;
+    return !!pai && (pai.status?.type === "closed" || pai.status?.type === "done" || !!pai.date_closed);
+  };
+  const videos = tarefas.filter((t) => !temFilho.has(t.id) && !paiFechado(t));
   // só o que está atribuído ao Joel, igual ao que ele vê no ClickUp (pedido de 04/12/2026, vale para as três seções)
   const meus = (st: string[]) => videos
     .filter((t) => st.includes(t.status?.status) && (t.assignees ?? []).some((a: { id: number }) => a.id === meuId))
