@@ -101,10 +101,11 @@ async function wide(): Promise<Coluna> {
     };
   };
   const ordenar = (a: Card, b: Card) => (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999") || a.cli.localeCompare(b.cli);
-  // vídeo cujo card da semana já foi concluído some, como no ClickUp (sobras antigas em "a fazer")
+  // vídeo cujo card da semana já foi concluído ou está parado (stand-by, cancelado) some: são sobras antigas
   const paiFechado = (t: any) => {
     const pai = t.parent ? porId.get(t.parent) : null;
-    return !!pai && (pai.status?.type === "closed" || pai.status?.type === "done" || !!pai.date_closed);
+    return !!pai && (pai.status?.type === "closed" || pai.status?.type === "done" || !!pai.date_closed
+      || /stand.?by|pausad|cancelad/i.test(pai.status?.status ?? ""));
   };
   const videos = tarefas.filter((t) => !temFilho.has(t.id) && !paiFechado(t));
   // só o que está atribuído ao Joel, igual ao que ele vê no ClickUp (pedido de 04/12/2026, vale para as três seções)
