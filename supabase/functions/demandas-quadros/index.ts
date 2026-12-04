@@ -102,13 +102,12 @@ async function wide(): Promise<Coluna> {
   };
   const ordenar = (a: Card, b: Card) => (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999") || a.cli.localeCompare(b.cli);
   const videos = tarefas.filter((t) => !temFilho.has(t.id));
-  const de = (st: string[]) => videos.filter((t) => st.includes(t.status?.status)).map(card).sort(ordenar);
-  // "A fazer" = só o que está atribuído ao Joel, igual ao que ele vê no ClickUp (pedido de 04/12/2026)
+  // só o que está atribuído ao Joel, igual ao que ele vê no ClickUp (pedido de 04/12/2026, vale para as três seções)
   const meus = (st: string[]) => videos
     .filter((t) => st.includes(t.status?.status) && (t.assignees ?? []).some((a: { id: number }) => a.id === meuId))
     .map(card).sort(ordenar);
-  col.secoes = [{ nome: "A fazer", cards: meus(fazer) }, { nome: "Alteração", cards: de(altera) }];
-  col.recolhidas = [{ nome: "Em andamento", cards: de(andamento) }];
+  col.secoes = [{ nome: "A fazer", cards: meus(fazer) }, { nome: "Alteração", cards: meus(altera) }];
+  col.recolhidas = [{ nome: "Em andamento", cards: meus(andamento) }];
   return col;
 }
 
