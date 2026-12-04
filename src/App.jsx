@@ -3,7 +3,7 @@ import { AGENCIAS, ESTADOS_JOTA, alternar, estadoDoPedido, horaCurta, jotaDoCard
 import { LINHA_MAC, LINHA_PEDIDOS, acrescentarPedido, lerLinha, lerQuadros } from "./nuvem.js";
 
 // Guardado só neste aparelho: a seleção e a fala sobrevivem a fechar a página antes de mandar.
-const LOCAL = { quadros: "demandas-quadros-cache", selecao: "demandas-selecao", fala: "demandas-fala", pendente: "demandas-pendente" };
+const LOCAL = { quadros: "demandas-quadros-cache", selecao: "demandas-selecao", fala: "demandas-fala", pendente: "demandas-pendente", abertas: "demandas-abertas" };
 const ler = (k, padrao) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch { return padrao; } };
 const guardar = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* ok */ } };
 const DESFAZER_S = 10;
@@ -85,7 +85,8 @@ export default function App() {
   const [pedidos, setPedidos] = useState([]);
   const [selecao, setSelecao] = useState(() => ler(LOCAL.selecao, []));
   const [fala, setFala] = useState(() => ler(LOCAL.fala, ""));
-  const [abertas, setAbertas] = useState({});
+  const [abertas, setAbertas] = useState(() => ler(LOCAL.abertas, {})); // seta de cada seção (lembrada no aparelho)
+  const [lidos, setLidos] = useState({}); // cards com o texto aberto
   const [aba, setAba] = useState("tudo");
   const [folha, setFolha] = useState(false);
   const [envio, setEnvio] = useState(null); // { pedido, restam } durante os 10 s de desfazer
@@ -95,6 +96,7 @@ export default function App() {
   const rapidoAte = useRef(0); // depois de mandar, olha a fila a cada 5 s por 2 min (para ver o "entregue")
 
   useEffect(() => guardar(LOCAL.selecao, selecao), [selecao]);
+  useEffect(() => guardar(LOCAL.abertas, abertas), [abertas]);
   useEffect(() => guardar(LOCAL.fala, fala), [fala]);
   useEffect(() => guardar(LOCAL.pendente, pendente), [pendente]);
 
@@ -185,7 +187,8 @@ export default function App() {
   };
   const desfazer = () => { setEnvio(null); setAviso({ texto: "Pedido desfeito. Nada foi mandado.", tom: "neutro" }); };
 
-  const tocar = (card) => { if (!envio) setSelecao((s) => alternar(s, card)); };
+  // o texto do card não vai junto no pedido (o Jota abre o link); só deixa o pedido mais pesado
+  const tocar = (card) => { if (envio) return; const { desc, ...leve } = card; setSelecao((s) => alternar(s, leve)); };
   const ordemDe = useMemo(() => new Map(selecao.map((c, i) => [c.id, i + 1])), [selecao]);
   const jota = mac?.jota ?? null;
   const acordado = macAcordado(mac);
@@ -205,9 +208,16 @@ export default function App() {
           {c.tit && <span className="card-tit">{c.tit}</span>}
           <span className="chips">
             <span className={`chip${pz.urgente && !c.feito ? " urgente" : ""}`}>{c.feito ? "concluído" : pz.texto}</span>
+            {c.alt && <span className="chip urgente">alteração</span>}
             {j && <span className={`chip tom-${ESTADOS_JOTA[j].tom}`}>{ESTADOS_JOTA[j].texto}</span>}
           </span>
         </button>
+        {c.desc && (
+          <button className="ler" aria-expanded={!!lidos[c.id]} onClick={() => setLidos((l) => ({ ...l, [c.id]: !l[c.id] }))}>
+            <span className={`gira${lidos[c.id] ? " aberta" : ""}`}>{Icone.seta}</span>{lidos[c.id] ? "Esconder o que está escrito" : "Ver o que está escrito"}
+          </button>
+        )}
+        {c.desc && lidos[c.id] && <p className="desc">{c.desc}</p>}
       </li>
     );
   };
@@ -223,22 +233,16 @@ export default function App() {
         </div>
       )}
       {col.erro && <p className="aviso-erro">{col.erro}</p>}
-      {col.secoes.map((s) => (
-        <div className="secao" key={s.nome}>
-          <h3>{s.nome} <span>{s.cards.length}</span></h3>
-          {s.cards.length ? <ul className="lista">{s.cards.map(cartao)}</ul>
-            : <p className="vazio">{/altera/i.test(s.nome) ? "Nenhuma alteração pedida." : col.ag === "fabio" ? "Nada novo do Fábio. Quando ele criar um card, aparece aqui." : "Nada aqui agora."}</p>}
-        </div>
-      ))}
-      {col.recolhidas.map((s) => {
+      {[...col.secoes.map((s) => ({ s, padrao: true })), ...(col.recolhidas ?? []).map((s) => ({ s, padrao: false }))].map(({ s, padrao }) => {
         const k = `${col.ag}:${s.nome}`;
-        const aberta = !!abertas[k];
+        const aberta = abertas[k] ?? padrao;
         return (
           <div className="secao" key={k}>
             <button className="recolhida" aria-expanded={aberta} onClick={() => setAbertas((a) => ({ ...a, [k]: !aberta }))}>
               <span className={`gira${aberta ? " aberta" : ""}`}>{Icone.seta}</span>{s.nome} <span>{s.cards.length}</span>
             </button>
-            {aberta && (s.cards.length ? <ul className="lista">{s.cards.slice(0, 40).map(cartao)}</ul> : <p className="vazio">Vazia.</p>)}
+            {aberta && (s.cards.length ? <ul className="lista">{s.cards.slice(0, 60).map(cartao)}</ul>
+              : <p className="vazio">{/altera/i.test(s.nome) ? "Nenhuma alteração pedida." : col.ag === "fabio" && /demanda/i.test(s.nome) ? "Nada novo do Fábio. Quando ele criar um card, aparece aqui." : "Nada aqui agora."}</p>)}
           </div>
         );
       })}

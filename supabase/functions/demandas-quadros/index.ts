@@ -18,7 +18,7 @@ const CORS = {
 const resp = (status: number, corpo: unknown) =>
   new Response(JSON.stringify(corpo), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-type Card = { id: string; ag: string; cli: string; tit: string; url: string; prazo: string | null; feito?: boolean; pai?: string };
+type Card = { id: string; ag: string; cli: string; tit: string; url: string; prazo: string | null; feito?: boolean; pai?: string; desc?: string; alt?: boolean };
 type Secao = { nome: string; cards: Card[] };
 type Coluna = { ag: string; nome: string; fonte: string; url: string; secoes: Secao[]; recolhidas: Secao[]; erro?: string };
 
@@ -82,38 +82,30 @@ async function wide(): Promise<Coluna> {
     tarefas.push(...(r.tasks ?? []));
     if (r.last_page !== false || !(r.tasks ?? []).length) break;
   }
-  const porId = new Map<string, any>(tarefas.map((t) => [t.id, t]));
-  // pais que não vieram (estão em aprovação, por exemplo): busca um a um, no máximo 60
-  const faltam = [...new Set(tarefas.map((t) => t.parent).filter((p) => p && !porId.has(p)))].slice(0, 60);
-  await Promise.all(faltam.map(async (id) => {
-    try { porId.set(id, await getJson(`https://api.clickup.com/api/v2/task/${id}`, h)); } catch { /* fica sem o nome do pai */ }
-  }));
-  const temFilho = new Set(tarefas.map((t) => t.parent).filter(Boolean));
-  const card = (t: any): Card => {
-    const pai = t.parent ? porId.get(t.parent) : null;
-    return {
-      id: `clickup:${t.id}`, ag: "wide",
-      cli: pai ? nomeWide(pai.name) : nomeWide(t.name),
-      tit: pai ? tituloVideo(t.name) : "",
-      url: t.url ?? `https://app.clickup.com/t/${t.id}`,
-      prazo: prazoClickup(t.due_date) ?? (pai ? prazoClickup(pai.due_date) : null),
-      ...(t.parent ? { pai: `clickup:${t.parent}` } : {}),
-    };
-  };
+  // Igual ao ClickUp do Joel (pedido de 04/12/2026): o que manda é o status do CARD DA SEMANA (a tarefa de cima),
+  // só os que estão no nome dele. Dentro de cada um, um card por vídeo (subtarefa aberta); sem vídeo, o próprio card.
+  const doJoel = (t: any) => (t.assignees ?? []).some((a: { id: number }) => a.id === meuId);
+  const topo = tarefas.filter((t) => !t.parent && doJoel(t));
+  const filhos = new Map<string, any[]>();
+  for (const t of tarefas) if (t.parent) filhos.set(t.parent, [...(filhos.get(t.parent) ?? []), t]);
+  const texto = (t: any) => String(t.text_content ?? t.description ?? "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 1500);
+  const card = (t: any, pai: any | null): Card => ({
+    id: `clickup:${t.id}`, ag: "wide",
+    cli: pai ? nomeWide(pai.name) : nomeWide(t.name),
+    tit: pai ? tituloVideo(t.name) : "",
+    url: t.url ?? `https://app.clickup.com/t/${t.id}`,
+    prazo: prazoClickup(t.due_date) ?? (pai ? prazoClickup(pai.due_date) : null),
+    ...(pai ? { pai: `clickup:${pai.id}` } : {}),
+    ...(texto(t) ? { desc: texto(t) } : {}),
+    // vídeo em alteração dentro de uma semana que está em outro status: avisa no card
+    ...(pai && /altera/i.test(t.status?.status ?? "") && !/altera/i.test(pai.status?.status ?? "") ? { alt: true } : {}),
+  });
   const ordenar = (a: Card, b: Card) => (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999") || a.cli.localeCompare(b.cli);
-  // vídeo cujo card da semana já foi concluído ou está parado (stand-by, cancelado) some: são sobras antigas
-  const paiFechado = (t: any) => {
-    const pai = t.parent ? porId.get(t.parent) : null;
-    return !!pai && (pai.status?.type === "closed" || pai.status?.type === "done" || !!pai.date_closed
-      || /stand.?by|pausad|cancelad/i.test(pai.status?.status ?? ""));
-  };
-  const videos = tarefas.filter((t) => !temFilho.has(t.id) && !paiFechado(t));
-  // só o que está atribuído ao Joel, igual ao que ele vê no ClickUp (pedido de 04/12/2026, vale para as três seções)
-  const meus = (st: string[]) => videos
-    .filter((t) => st.includes(t.status?.status) && (t.assignees ?? []).some((a: { id: number }) => a.id === meuId))
-    .map(card).sort(ordenar);
-  col.secoes = [{ nome: "A fazer", cards: meus(fazer) }, { nome: "Alteração", cards: meus(altera) }];
-  col.recolhidas = [{ nome: "Em andamento", cards: meus(andamento) }];
+  const de = (st: string[]) => topo.filter((t) => st.includes(t.status?.status)).flatMap((t) => {
+    const fs = filhos.get(t.id) ?? [];
+    return fs.length ? fs.map((f) => card(f, t)) : [card(t, null)];
+  }).sort(ordenar);
+  col.secoes = [{ nome: "A fazer", cards: de(fazer) }, { nome: "Em andamento", cards: de(andamento) }, { nome: "Alteração", cards: de(altera) }];
   return col;
 }
 
@@ -124,11 +116,12 @@ async function trello(ag: "fabio" | "wad"): Promise<Coluna> {
     : { ag, nome: "WAD", fonte: "Trello · WAD Audiovisual 2026", url: `https://trello.com/b/${WAD}`, secoes: [], recolhidas: [] };
   const key = Deno.env.get("TRELLO_KEY"), token = Deno.env.get("TRELLO_TOKEN");
   if (!key || !token) { col.erro = "Falta a chave do Trello."; return col; }
-  const qs = new URLSearchParams({ cards: "open", card_fields: "name,due,dueComplete,shortUrl,shortLink", fields: "name", key, token });
+  const qs = new URLSearchParams({ cards: "open", card_fields: "name,desc,due,dueComplete,shortUrl,shortLink", fields: "name", key, token });
   const listas: any[] = await getJson(`https://api.trello.com/1/boards/${board}/lists?${qs}`);
   const card = (c: any): Card => ({
     id: `trello:${c.shortLink}`, ag, cli: c.name.trim(), tit: "", url: c.shortUrl,
     prazo: c.due ? diaSP(Date.parse(c.due)) : null, ...(c.dueComplete ? { feito: true } : {}),
+    ...(String(c.desc ?? "").trim() ? { desc: String(c.desc).replace(/\n{3,}/g, "\n\n").trim().slice(0, 1500) } : {}),
   });
   const secao = (l: any): Secao => {
     const cs = (l.cards ?? []).map(card);
@@ -137,9 +130,11 @@ async function trello(ag: "fabio" | "wad"): Promise<Coluna> {
   };
   const acha = (re: RegExp) => listas.filter((l) => re.test(l.name.trim()));
   if (ag === "fabio") {
-    col.secoes = [...acha(/^demanda/i), ...acha(/^altera/i)].map(secao);
-    const fin = acha(/^finalizados/i)[0];
-    col.recolhidas = [...acha(/^edi[cç][aã]o$/i), ...acha(/^editado/i), ...(fin ? [fin] : [])].map(secao);
+    // o quadro do Fábio é só do Joel: mostra TODAS as listas, na ordem do Trello (pedido de 04/12/2026).
+    // Demandas e Alteração abertas; as outras fechadas (a seta abre).
+    const abre = (l: any) => /^demanda|^altera/i.test(l.name.trim());
+    col.secoes = listas.filter(abre).map(secao);
+    col.recolhidas = listas.filter((l) => !abre(l)).map(secao);
   } else {
     col.secoes = [...acha(/edi[cç][aã]o\s+joel/i), ...acha(/altera/i)].map(secao);
     col.recolhidas = acha(/aprova/i).map(secao);

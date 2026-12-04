@@ -74,14 +74,16 @@ const QUADROS = () => ({
   atualizado: new Date().toISOString(),
   colunas: [
     { ag: "wide", nome: "WIDE", fonte: "ClickUp", url: "https://app.clickup.com/", secoes: [
-      { nome: "A fazer", cards: [
+      { nome: "A fazer", cards: [] },
+      { nome: "Em andamento", cards: [
+        { ...w("17ttn4mzt00", "Dr. Matheus Jafar · dez S01", "", null), desc: "Vídeo captado dia 28/11.\nCortar a parte do começo, usar a trilha da semana passada." },
         w("17ttn4mz8qt", "OM Medical Spa · dez S03", "O primeiro compromisso das férias pode ser em silêncio.", "2026-12-10", "17ttn4mz8qr"),
         w("17ttn4mzk74", "Dra. Letícia Dracxler · dez S04", "Por que duas pacientes com o mesmo procedimento têm resultados tão diferentes?", "2026-12-17", "17ttn4mzk73"),
         w("17ttn4mzk78", "Dra. Letícia Dracxler · dez S05", "Envelhecer todo mundo envelhece. A diferença está no como.", "2026-12-17", "17ttn4mzk77"),
         w("17ttn4mz90x", "Dra. Shadia Jamal · dez S04", "Que neste Natal sobre tempo pra ficar mais um pouco com quem você ama. Feliz Natal!", "2026-12-17", "17ttn4mz90w"),
         w("17ttn4mz910", "Dra. Shadia Jamal · dez S05", "“É só uma taça.” Mas quantas taças isso vira no mês?", "2026-12-17", "17ttn4mz90z"),
         w("17ttn4mzk7h", "Dra. Letícia Dracxler · jan S01", "Medicina regenerativa. Você já ouviu falar?", "2026-12-17", "17ttn4mzk7g"),
-        w("17ttn4mzk7p", "Dra. Letícia Dracxler · jan S02", "Tive meu bebê. Quando posso voltar a fazer os procedimentos?", "2027-01-07", "17ttn4mzk7n"),
+        { ...w("17ttn4mzk7p", "Dra. Letícia Dracxler · jan S02", "Tive meu bebê. Quando posso voltar a fazer os procedimentos?", "2027-01-07", "17ttn4mzk7n"), desc: "- Vídeo já captado, está com a equipe para edição.\nInfos do vídeo: 10.MP4 | Sentada com blazer branco.\n\nTranscrição do vídeo: Essa é uma das perguntas que eu mais recebo de pacientes no pós-parto. E a resposta honesta é: depende do momento de cada uma." },
         w("17ttn4mz8rb", "OM Medical Spa · jan S02", "(REELS) Você sabe receber cuidado sem tentar retribuir?", "2027-01-07", "17ttn4mz8ra"),
         w("17ttn4mz8rf", "OM Medical Spa · jan S03", "Isso aqui é o avesso de um dia cheio de notificações.", "2027-01-14", "17ttn4mz8re"),
         w("17ttn4mz8d9", "Clínica Dall'Antonia · jan S03", "O preventivo mudou? Entenda o teste de DNA-HPV", "2027-01-14", "17ttn4mz8d8"),
@@ -89,9 +91,9 @@ const QUADROS = () => ({
         w("17ttn4mz8f2", "Clínica Dall'Antonia · jan S04", "Janeiro Roxo: uma mancha que não coça nem dói também precisa de avaliação.", "2027-01-21", "17ttn4mz8f1"),
       ] },
       { nome: "Alteração", cards: [] },
-    ], recolhidas: [{ nome: "Em andamento", cards: [w("17ttn4mzt00", "Dr. Matheus Jafar · dez S01", "", null)] }] },
+    ], recolhidas: [] },
     { ag: "fabio", nome: "Fábio", fonte: "Trello · Videos - Joel", url: "https://trello.com/b/PACa07QU", secoes: [
-      { nome: "Demandas", cards: [] }, { nome: "Alteração", cards: [] },
+      { nome: "Demandas", cards: [{ ...t("fabio", "novo1xxx", "Juliana Prado 2", "2026-12-06"), desc: "Corte seco, legenda amarela.\nMúsica: a mesma do vídeo 1." }] }, { nome: "Alteração", cards: [] },
     ], recolhidas: [{ nome: "Edição", cards: [] }, { nome: "Editado", cards: [t("fabio", "m2HACQwQ", "Aline Azambuja 1", "2026-12-03")] },
       { nome: "Finalizados Dezembro", cards: [t("fabio", "FrwS3zFG", "Isabella Campos 1", "2026-12-01"), t("fabio", "sWb0W9Av", "Marcela Carvalho 1", "2026-12-02")] }] },
     { ag: "wad", nome: "WAD", fonte: "Trello · WAD Audiovisual 2026", url: "https://trello.com/b/B3cAWe3W", secoes: [

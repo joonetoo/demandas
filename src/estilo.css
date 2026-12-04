@@ -162,3 +162,9 @@ h1, h2, h3 { margin: 0; }
 .folha .pedido { border: 0; background: transparent; padding: 6px 12px; }
 .folha .fala-caixa textarea { font-size: 15px; min-height: 200px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* texto de dentro do card (ClickUp/Trello), aberto pela setinha "Ver o que está escrito" */
+.ler { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0 10px; padding: 4px 6px; border: 0; background: transparent; color: var(--muted); font-size: 12px; border-radius: 6px; }
+.ler:hover { color: var(--text); }
+.ler .gira svg { width: 12px; height: 12px; }
+.desc { margin: 4px 0 2px; padding: 10px 12px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line-soft); color: var(--text); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
