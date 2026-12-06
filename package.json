@@ -9,7 +9,8 @@
     "build": "vite build",
     "test": "vitest run",
     "predeploy": "npm test",
-    "deploy": "vite build && gh-pages -d dist"
+    "deploy": "node -e \"console.error('Aposentado em 06/12/2026 (auditoria C30): o link demandas virou um aviso que leva ao Studio. As Demandas moram no Studio (Studio de produção/app). Para voltar o site antigo: npm run deploy-antigo-demandas.');process.exit(1)\"",
+    "deploy-antigo-demandas": "vite build && gh-pages -d dist"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
